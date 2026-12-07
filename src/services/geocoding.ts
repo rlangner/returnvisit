@@ -1,3 +1,6 @@
+import type { AppLanguage } from '../types/models';
+import { getTranslations } from '../i18n/translations';
+
 export interface GeocodeResult {
   displayName: string;
   shortAddress: string;
@@ -83,11 +86,15 @@ export async function reverseGeocode(
   }
 }
 
-export async function forwardGeocode(query: string): Promise<GeocodeResult[]> {
+export async function forwardGeocode(
+  query: string,
+  language: AppLanguage = 'en'
+): Promise<GeocodeResult[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
+  const geoErrors = getTranslations(language).geoErrors;
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    throw new Error('Offline: connect to the internet to look up an address.');
+    throw new Error(geoErrors.offlineGeocode);
   }
 
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(
@@ -95,7 +102,7 @@ export async function forwardGeocode(query: string): Promise<GeocodeResult[]> {
   )}&addressdetails=1&limit=5`;
   const res = await fetchWithTimeout(url);
   if (!res.ok) {
-    throw new Error('Address lookup service returned an error. Try again shortly.');
+    throw new Error(geoErrors.geocodeServiceError);
   }
   const items = (await res.json()) as NominatimResponseItem[];
   return items

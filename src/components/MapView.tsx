@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 import {
   STATUS_META,
+  type AppLanguage,
   type GeoPoint,
   type Person,
   type PersonStatus,
 } from '../types/models';
+import { getTranslations } from '../i18n/translations';
 import { getFullAddress, getPersonDisplayName } from '../utils/format';
 import {
   buildAppleMapsUrl,
@@ -35,6 +37,7 @@ interface MapViewProps {
   accuracyMeters: number | null;
   locationError: string | null;
   units: 'imperial' | 'metric';
+  language: AppLanguage;
   focusPersonId: string | null;
   onClearFocusPerson: () => void;
   onRequestLocation: () => Promise<GeoPoint | null>;
@@ -43,14 +46,6 @@ interface MapViewProps {
 }
 
 const DEFAULT_CENTER: [number, number] = [39.8283, -98.5795];
-
-const FILTER_OPTIONS: Array<{ value: MapStatusFilter; label: string }> = [
-  { value: 'active', label: 'Active' },
-  { value: 'interested', label: 'Interested' },
-  { value: 'follow_up', label: 'Follow-up' },
-  { value: 'not_home', label: 'Not Home' },
-  { value: 'all', label: 'All' },
-];
 
 function escapeHtml(str: string): string {
   return str
@@ -66,15 +61,26 @@ export function MapView({
   accuracyMeters,
   locationError,
   units,
+  language,
   focusPersonId,
   onClearFocusPerson,
   onRequestLocation,
   onSelectPerson,
   onAddPerson,
 }: MapViewProps) {
+  const t = getTranslations(language);
+
   const [layerMode, setLayerMode] = useState<LayerMode>('both');
   const [statusFilter, setStatusFilter] = useState<MapStatusFilter>('active');
   const [drawerState, setDrawerState] = useState<DrawerState>('half');
+
+  const filterOptions: Array<{ value: MapStatusFilter; label: string }> = [
+    { value: 'active', label: t.filters.active },
+    { value: 'interested', label: t.status.interested },
+    { value: 'follow_up', label: t.status.follow_up },
+    { value: 'not_home', label: t.status.not_home },
+    { value: 'all', label: t.filters.all },
+  ];
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -126,7 +132,6 @@ export function MapView({
     [people]
   );
 
-  // Initialize Leaflet map once
   useEffect(() => {
     const el = mapContainerRef.current;
     if (!el || mapRef.current) return;
@@ -161,7 +166,6 @@ export function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update user location marker & accuracy circle
   useEffect(() => {
     const map = mapRef.current;
     const layer = userLayerRef.current;
@@ -195,7 +199,6 @@ export function MapView({
     }).addTo(layer);
   }, [currentUserLocation, accuracyMeters]);
 
-  // Update pins and heatmap layers whenever data or layer mode changes
   useEffect(() => {
     const map = mapRef.current;
     const pinsLayer = pinsLayerRef.current;
@@ -208,7 +211,6 @@ export function MapView({
       heatLayerRef.current = null;
     }
 
-    // Heatmap layer
     if ((layerMode === 'heat' || layerMode === 'both') && filteredWithGeo.length > 0) {
       const heatPoints: L.HeatLatLngTuple[] = filteredWithGeo.map(({ person }) => {
         const baseWeight = person.status === 'interested' ? 0.95 : 0.7;
@@ -235,7 +237,6 @@ export function MapView({
       }).addTo(map);
     }
 
-    // Pins layer (with Top-3 nearest badges when user location is known)
     if (layerMode === 'pins' || layerMode === 'both') {
       filteredWithGeo.forEach(({ person, distance }, idx) => {
         const loc = person.location!;
@@ -246,7 +247,7 @@ export function MapView({
         if (isTopNearest) {
           const distLabel =
             distance !== null ? formatDistance(distance, units) : '';
-          const shortName = getPersonDisplayName(person).slice(0, 14);
+          const shortName = getPersonDisplayName(person, language).slice(0, 14);
           icon = L.divIcon({
             className: '',
             html: `<div class="rv-top-marker">
@@ -275,7 +276,7 @@ export function MapView({
           const marker = L.marker([loc.lat, loc.lng], {
             icon,
             zIndexOffset: 200,
-            title: getPersonDisplayName(person),
+            title: getPersonDisplayName(person, language),
           });
           marker.on('click', () => onSelectPersonRef.current(person));
           marker.addTo(pinsLayer);
@@ -283,7 +284,6 @@ export function MapView({
       });
     }
 
-    // Auto-fit bounds on initial data load
     if (!hasAutoFittedRef.current && (filteredWithGeo.length > 0 || currentUserLocation)) {
       hasAutoFittedRef.current = true;
       const pts: [number, number][] = filteredWithGeo.map((item) => [
@@ -306,9 +306,8 @@ export function MapView({
         });
       }
     }
-  }, [filteredWithGeo, layerMode, currentUserLocation, units]);
+  }, [filteredWithGeo, layerMode, currentUserLocation, units, language]);
 
-  // Focus on a specific person when requested (e.g. from "View on Map")
   useEffect(() => {
     if (!focusPersonId || !mapRef.current) return;
     const target = people.find((p) => p.id === focusPersonId);
@@ -324,7 +323,6 @@ export function MapView({
   const handleCenterOnMe = async () => {
     const loc = currentUserLocation ?? (await onRequestLocation());
     if (loc && mapRef.current) {
-      // Frame user + closest person if one is nearby, otherwise zoom on user
       const closest = filteredWithGeo[0];
       if (closest?.person.location && closest.distance !== null && closest.distance < 8000) {
         const bounds = L.latLngBounds([
@@ -380,21 +378,19 @@ export function MapView({
     const delta = e.changedTouches[0].clientY - touchStartYRef.current;
     touchStartYRef.current = null;
     if (delta < -32) {
-      // Swiped up
       setDrawerState((prev) => (prev === 'collapsed' ? 'half' : 'expanded'));
     } else if (delta > 32) {
-      // Swiped down
       setDrawerState((prev) => (prev === 'expanded' ? 'half' : 'collapsed'));
     }
   };
 
   const closestSummary =
     currentUserLocation && filteredWithGeo[0]
-      ? `Closest: ${getPersonDisplayName(filteredWithGeo[0].person)} (${formatDistance(
-          filteredWithGeo[0].distance ?? 0,
-          units
-        )})`
-      : `${filteredWithGeo.length} pinned on map`;
+      ? t.map.closestSummary(
+          getPersonDisplayName(filteredWithGeo[0].person, language),
+          formatDistance(filteredWithGeo[0].distance ?? 0, units)
+        )
+      : t.map.pinnedCount(filteredWithGeo.length);
 
   return (
     <div className="map-view-root">
@@ -402,14 +398,14 @@ export function MapView({
 
       {/* Top Controls: Layer Toggle + Status Filter */}
       <div className="map-top-controls" style={{ paddingRight: 54 }}>
-        <div className="map-segmented" role="group" aria-label="Map layer mode">
+        <div className="map-segmented" role="group" aria-label={t.map.layerModeAria}>
           <button
             type="button"
             className={`map-seg-btn ${layerMode === 'pins' ? 'active' : ''}`}
             onClick={() => setLayerMode('pins')}
           >
             <MapPin size={14} />
-            Pins
+            {t.map.pins}
           </button>
           <button
             type="button"
@@ -417,7 +413,7 @@ export function MapView({
             onClick={() => setLayerMode('heat')}
           >
             <Flame size={14} />
-            Heatmap
+            {t.map.heatmap}
           </button>
           <button
             type="button"
@@ -425,12 +421,12 @@ export function MapView({
             onClick={() => setLayerMode('both')}
           >
             <Layers size={14} />
-            Both
+            {t.map.both}
           </button>
         </div>
 
         <div className="filter-row" style={{ marginBottom: 0 }}>
-          {FILTER_OPTIONS.map((opt) => (
+          {filterOptions.map((opt) => (
             <button
               key={opt.value}
               type="button"
@@ -450,8 +446,8 @@ export function MapView({
           type="button"
           className="map-floating-btn active"
           onClick={onAddPerson}
-          aria-label="Add return visit"
-          title="Add return visit"
+          aria-label={t.tabs.addAriaLabel}
+          title={t.tabs.addAriaLabel}
         >
           <Plus size={22} strokeWidth={2.5} />
         </button>
@@ -459,8 +455,8 @@ export function MapView({
           type="button"
           className={`map-floating-btn ${currentUserLocation ? 'active' : ''}`}
           onClick={() => void handleCenterOnMe()}
-          aria-label="Center on my location"
-          title="Center on my location"
+          aria-label={t.map.centerOnMe}
+          title={t.map.centerOnMe}
         >
           <Crosshair size={20} />
         </button>
@@ -468,8 +464,8 @@ export function MapView({
           type="button"
           className="map-floating-btn"
           onClick={handleFitAll}
-          aria-label="Fit all pins"
-          title="Fit all pins"
+          aria-label={t.map.fitAllPins}
+          title={t.map.fitAllPins}
         >
           <Maximize2 size={18} />
         </button>
@@ -478,7 +474,7 @@ export function MapView({
       {/* Swipe-up Nearby Drawer */}
       <section
         className={`nearby-drawer ${drawerState}`}
-        aria-label="Nearby return visits"
+        aria-label={t.map.nearbyAria}
       >
         <div
           className="drawer-handle-area"
@@ -490,7 +486,9 @@ export function MapView({
           <div className="drawer-header-row">
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 800 }}>
-                {currentUserLocation ? 'Closest to You' : 'Mapped Return Visits'}
+                {currentUserLocation
+                  ? t.map.closestToYou
+                  : t.map.mappedReturnVisits}
               </div>
               <div
                 className="helper-text"
@@ -514,7 +512,7 @@ export function MapView({
                   }}
                 >
                   <Navigation size={13} />
-                  Locate
+                  {t.map.locate}
                 </button>
               )}
               {drawerState === 'expanded' ? (
@@ -536,10 +534,8 @@ export function MapView({
           {filteredWithGeo.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '18px 8px' }}>
               <p className="helper-text">
-                No people with GPS coordinates match this filter yet.
-                {unmappedCount > 0
-                  ? ` (${unmappedCount} record${unmappedCount === 1 ? '' : 's'} missing GPS pin.)`
-                  : ''}
+                {t.map.noGeoMatches}
+                {unmappedCount > 0 ? t.map.missingGpsParenthetical(unmappedCount) : ''}
               </p>
             </div>
           ) : (
@@ -554,7 +550,11 @@ export function MapView({
                 >
                   <span
                     className={`rank-circle ${isTop ? 'top' : ''}`}
-                    title={isTop ? `Top ${idx + 1} closest` : `Rank ${idx + 1}`}
+                    title={
+                      isTop
+                        ? t.map.topClosestTitle(idx + 1)
+                        : t.map.rankTitle(idx + 1)
+                    }
                   >
                     {idx + 1}
                   </span>
@@ -587,7 +587,7 @@ export function MapView({
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {getPersonDisplayName(person)}
+                        {getPersonDisplayName(person, language)}
                       </strong>
                       {distance !== null && (
                         <span className="distance-badge">
@@ -604,9 +604,9 @@ export function MapView({
                         marginTop: 2,
                       }}
                     >
-                      {getFullAddress(person)} ·{' '}
+                      {getFullAddress(person, language)} ·{' '}
                       <span style={{ color: statusMeta.color, fontWeight: 700 }}>
-                        {statusMeta.label}
+                        {t.status[person.status]}
                       </span>
                     </div>
                   </button>
@@ -616,8 +616,8 @@ export function MapView({
                       type="button"
                       className="btn btn-icon"
                       style={{ width: 34, height: 34 }}
-                      aria-label="Pan to pin"
-                      title="Pan to pin"
+                      aria-label={t.map.panToPin}
+                      title={t.map.panToPin}
                       onClick={() => {
                         if (person.location && mapRef.current) {
                           mapRef.current.flyTo(
@@ -634,14 +634,14 @@ export function MapView({
                     <a
                       href={buildAppleMapsUrl(
                         person.location,
-                        getFullAddress(person)
+                        getFullAddress(person, language)
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn-soft btn-icon"
                       style={{ width: 34, height: 34 }}
-                      aria-label="Directions in Apple Maps"
-                      title="Directions in Apple Maps"
+                      aria-label={t.map.directionsAppleMaps}
+                      title={t.map.directionsAppleMaps}
                     >
                       <Navigation size={15} />
                     </a>
@@ -653,7 +653,7 @@ export function MapView({
 
           {unmappedCount > 0 && filteredWithGeo.length > 0 && (
             <p className="helper-text" style={{ textAlign: 'center', paddingTop: 4 }}>
-              {unmappedCount} active {unmappedCount === 1 ? 'record has' : 'records have'} no GPS pin yet.
+              {t.map.missingGpsFooter(unmappedCount)}
             </p>
           )}
         </div>

@@ -1,4 +1,5 @@
-import type { Person } from '../types/models';
+import type { AppLanguage, Person } from '../types/models';
+import { getLocale, getTranslations } from '../i18n/translations';
 
 export function generateId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -7,21 +8,27 @@ export function generateId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function getPersonDisplayName(person: Pick<Person, 'name' | 'address' | 'unit'>): string {
+export function getPersonDisplayName(
+  person: Pick<Person, 'name' | 'address' | 'unit'>,
+  lang: AppLanguage = 'en'
+): string {
   if (person.name.trim()) return person.name.trim();
   if (person.address.trim()) {
     return person.unit.trim()
       ? `${person.address.trim()}, ${person.unit.trim()}`
       : person.address.trim();
   }
-  return 'Unnamed Contact';
+  return getTranslations(lang).common.unnamedContact;
 }
 
-export function getFullAddress(person: Pick<Person, 'address' | 'unit'>): string {
+export function getFullAddress(
+  person: Pick<Person, 'address' | 'unit'>,
+  lang: AppLanguage = 'en'
+): string {
   const addr = person.address.trim();
   const unit = person.unit.trim();
   if (addr && unit) return `${addr}, ${unit}`;
-  return addr || unit || 'No address saved';
+  return addr || unit || getTranslations(lang).common.noAddressSaved;
 }
 
 export function getLatestVisitTimestamp(person: Person): string | null {
@@ -33,10 +40,10 @@ export function getLatestVisitTimestamp(person: Person): string | null {
   return latest;
 }
 
-export function formatDateTime(iso: string): string {
+export function formatDateTime(iso: string, lang: AppLanguage = 'en'): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString(getLocale(lang), {
     month: 'short',
     day: 'numeric',
     year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
@@ -45,20 +52,24 @@ export function formatDateTime(iso: string): string {
   });
 }
 
-export function formatRelativeDate(iso: string | null): string {
-  if (!iso) return 'Never';
+export function formatRelativeDate(
+  iso: string | null,
+  lang: AppLanguage = 'en'
+): string {
+  const t = getTranslations(lang).common;
+  if (!iso) return t.never;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const diffMs = Date.now() - d.getTime();
   const diffMins = Math.floor(diffMs / 60000);
-  if (diffMins < 1) return 'Just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffMins < 1) return t.justNow;
+  if (diffMins < 60) return t.minutesAgo(diffMins);
   const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffHours < 24) return t.hoursAgo(diffHours);
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 30) return `${diffDays}d ago`;
-  return d.toLocaleDateString(undefined, {
+  if (diffDays === 1) return t.yesterday;
+  if (diffDays < 30) return t.daysAgo(diffDays);
+  return d.toLocaleDateString(getLocale(lang), {
     month: 'short',
     day: 'numeric',
     year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,

@@ -29,9 +29,12 @@ export interface Person {
   updatedAt: string;
 }
 
+export type AppLanguage = 'en' | 'es';
+
 export interface AppSettings {
   units: 'imperial' | 'metric';
   theme: 'system' | 'light' | 'dark';
+  language: AppLanguage;
   lastBackupAt: string | null;
 }
 
@@ -78,5 +81,6 @@ export const STATUS_META: Record<
 export const DEFAULT_SETTINGS: AppSettings = {
   units: 'imperial',
   theme: 'system',
+  language: 'en',
   lastBackupAt: null,
 };

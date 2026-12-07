@@ -14,12 +14,14 @@ import {
 } from 'lucide-react';
 import {
   STATUS_META,
+  type AppLanguage,
   type GeoPoint,
   type Person,
   type PersonStatus,
   type Visit,
   type VisitType,
 } from '../types/models';
+import { getTranslations } from '../i18n/translations';
 import {
   formatDateTime,
   fromLocalDateTimeInputValue,
@@ -39,6 +41,7 @@ interface PersonDetailSheetProps {
   person: Person;
   currentUserLocation: GeoPoint | null;
   units: 'imperial' | 'metric';
+  language: AppLanguage;
   onUpdatePerson: (updated: Person) => Promise<void> | void;
   onDeletePerson: (id: string) => Promise<void> | void;
   onEditPerson: (person: Person) => void;
@@ -55,6 +58,7 @@ export function PersonDetailSheet({
   person,
   currentUserLocation,
   units,
+  language,
   onUpdatePerson,
   onDeletePerson,
   onEditPerson,
@@ -64,6 +68,8 @@ export function PersonDetailSheet({
   onQuickNotHome,
   onClose,
 }: PersonDetailSheetProps) {
+  const t = getTranslations(language);
+
   const [showVisitForm, setShowVisitForm] = useState(false);
   const [editingVisitId, setEditingVisitId] = useState<string | null>(null);
   const [visitDateTime, setVisitDateTime] = useState(() =>
@@ -159,7 +165,7 @@ export function PersonDetailSheet({
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={getPersonDisplayName(person)}
+        aria-label={getPersonDisplayName(person, language)}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sheet-header">
@@ -172,7 +178,7 @@ export function PersonDetailSheet({
                 whiteSpace: 'nowrap',
               }}
             >
-              {getPersonDisplayName(person)}
+              {getPersonDisplayName(person, language)}
             </h2>
             <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
               <span
@@ -182,12 +188,12 @@ export function PersonDetailSheet({
                   background: statusMeta.bgLight,
                 }}
               >
-                {statusMeta.label}
+                {t.status[person.status]}
               </span>
               {distanceMeters !== null && (
                 <span className="distance-badge">
                   <Navigation size={11} />
-                  {formatDistance(distanceMeters, units)} away
+                  {t.detail.away(formatDistance(distanceMeters, units))}
                 </span>
               )}
             </div>
@@ -198,8 +204,8 @@ export function PersonDetailSheet({
               type="button"
               className="btn btn-icon"
               onClick={() => onEditPerson(person)}
-              aria-label="Edit record"
-              title="Edit record"
+              aria-label={t.detail.editRecord}
+              title={t.detail.editRecord}
             >
               <Edit3 size={17} />
             </button>
@@ -207,7 +213,7 @@ export function PersonDetailSheet({
               type="button"
               className="btn btn-icon"
               onClick={onClose}
-              aria-label="Close"
+              aria-label={t.common.close}
             >
               <X size={18} />
             </button>
@@ -223,7 +229,7 @@ export function PersonDetailSheet({
               onClick={openNewVisitForm}
             >
               <Plus size={16} />
-              Log Visit
+              {t.detail.logVisit}
             </button>
             <button
               type="button"
@@ -231,27 +237,31 @@ export function PersonDetailSheet({
               onClick={() => onQuickNotHome(person)}
             >
               <DoorClosed size={16} />
-              1-Tap Not Home
+              {t.detail.oneTapNotHome}
             </button>
           </div>
 
-          {/* Visit Entry Form (inline drawer) */}
+          {/* Visit Entry Form */}
           {showVisitForm && (
             <form className="form-section" onSubmit={handleSaveVisit}>
               <div className="form-section-title">
-                <span>{editingVisitId ? 'Edit Visit' : 'Log New Visit'}</span>
+                <span>
+                  {editingVisitId
+                    ? t.detail.editVisitTitle
+                    : t.detail.logNewVisitTitle}
+                </span>
                 <button
                   type="button"
                   className="btn btn-sm"
                   onClick={() => setShowVisitForm(false)}
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
               </div>
 
               <div className="field-row">
                 <div className="field">
-                  <label htmlFor="visit-dt">Date &amp; Time</label>
+                  <label htmlFor="visit-dt">{t.detail.dateTime}</label>
                   <input
                     id="visit-dt"
                     className="input"
@@ -261,25 +271,25 @@ export function PersonDetailSheet({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="visit-type">Visit Outcome</label>
+                  <label htmlFor="visit-type">{t.detail.visitOutcome}</label>
                   <select
                     id="visit-type"
                     className="select"
                     value={visitType}
                     onChange={(e) => setVisitType(e.target.value as VisitType)}
                   >
-                    <option value="visit">Spoke / Visit</option>
-                    <option value="not_home">Not Home</option>
+                    <option value="visit">{t.detail.outcomeSpoke}</option>
+                    <option value="not_home">{t.detail.outcomeNotHome}</option>
                   </select>
                 </div>
               </div>
 
               <div className="field">
-                <label htmlFor="visit-notes">Discussion Notes</label>
+                <label htmlFor="visit-notes">{t.detail.discussionNotes}</label>
                 <textarea
                   id="visit-notes"
                   className="textarea"
-                  placeholder="What did you talk about?"
+                  placeholder={t.detail.discussionPlaceholder}
                   value={visitNotes}
                   onChange={(e) => setVisitNotes(e.target.value)}
                   autoFocus
@@ -287,12 +297,12 @@ export function PersonDetailSheet({
               </div>
 
               <div className="field">
-                <label htmlFor="visit-next">Next Topic</label>
+                <label htmlFor="visit-next">{t.detail.nextTopic}</label>
                 <input
                   id="visit-next"
                   className="input"
                   type="text"
-                  placeholder="What to follow up on next time"
+                  placeholder={t.detail.nextTopicPlaceholder}
                   value={visitNextTopic}
                   onChange={(e) => setVisitNextTopic(e.target.value)}
                 />
@@ -300,7 +310,7 @@ export function PersonDetailSheet({
 
               {!editingVisitId && (
                 <div className="field">
-                  <label htmlFor="visit-status">Update Person Status</label>
+                  <label htmlFor="visit-status">{t.detail.updateStatus}</label>
                   <select
                     id="visit-status"
                     className="select"
@@ -311,7 +321,7 @@ export function PersonDetailSheet({
                   >
                     {STATUSES.map((s) => (
                       <option key={s} value={s}>
-                        {STATUS_META[s].label}
+                        {t.status[s]}
                       </option>
                     ))}
                   </select>
@@ -319,14 +329,14 @@ export function PersonDetailSheet({
               )}
 
               <button type="submit" className="btn btn-primary btn-full">
-                {editingVisitId ? 'Save Visit Changes' : 'Save Visit'}
+                {editingVisitId ? t.detail.saveVisitChanges : t.detail.saveVisit}
               </button>
             </form>
           )}
 
           {/* Location & Profile Details */}
           <div className="form-section">
-            <h3 className="form-section-title">Location &amp; Profile</h3>
+            <h3 className="form-section-title">{t.detail.locationAndProfile}</h3>
 
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
               <MapPin
@@ -335,7 +345,7 @@ export function PersonDetailSheet({
               />
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14.5 }}>
-                  {getFullAddress(person)}
+                  {getFullAddress(person, language)}
                 </div>
                 {person.location && (
                   <div className="helper-text">
@@ -352,7 +362,8 @@ export function PersonDetailSheet({
                   style={{ color: 'var(--text-muted)', flexShrink: 0 }}
                 />
                 <span style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
-                  Best time: <strong>{person.bestTimeToVisit}</strong>
+                  {t.detail.bestTimePrefix}
+                  <strong>{person.bestTimeToVisit}</strong>
                 </span>
               </div>
             )}
@@ -366,13 +377,16 @@ export function PersonDetailSheet({
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {(person.location || person.address.trim()) && (
                 <a
-                  href={buildAppleMapsUrl(person.location, getFullAddress(person))}
+                  href={buildAppleMapsUrl(
+                    person.location,
+                    getFullAddress(person, language)
+                  )}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-soft btn-sm"
                 >
                   <Navigation size={14} />
-                  Directions
+                  {t.detail.directions}
                 </a>
               )}
               {person.location && onShowOnMap && (
@@ -382,7 +396,7 @@ export function PersonDetailSheet({
                   onClick={() => onShowOnMap(person)}
                 >
                   <MapPin size={14} />
-                  View on Map
+                  {t.detail.viewOnMap}
                 </button>
               )}
               <button
@@ -391,7 +405,7 @@ export function PersonDetailSheet({
                 onClick={() => onSharePerson(person)}
               >
                 <Share2 size={14} />
-                Share JSON
+                {t.detail.shareJson}
               </button>
               <button
                 type="button"
@@ -399,7 +413,7 @@ export function PersonDetailSheet({
                 onClick={() => onCopyPersonJson(person)}
               >
                 <Copy size={14} />
-                Copy JSON
+                {t.detail.copyJson}
               </button>
             </div>
           </div>
@@ -415,13 +429,13 @@ export function PersonDetailSheet({
             >
               <h3 className="form-section-title" style={{ display: 'flex', gap: 6 }}>
                 <CalendarClock size={14} />
-                Visit History ({person.visits.length})
+                {t.detail.visitHistory(person.visits.length)}
               </h3>
             </div>
 
             {person.visits.length === 0 ? (
               <div className="card" style={{ textAlign: 'center' }}>
-                <p className="helper-text">No visits logged yet.</p>
+                <p className="helper-text">{t.detail.noVisitsYet}</p>
               </div>
             ) : (
               person.visits.map((visit) => (
@@ -429,7 +443,7 @@ export function PersonDetailSheet({
                   <div className="visit-item-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span className="visit-time">
-                        {formatDateTime(visit.timestamp)}
+                        {formatDateTime(visit.timestamp, language)}
                       </span>
                       <span
                         className="status-badge"
@@ -445,7 +459,9 @@ export function PersonDetailSheet({
                               }
                         }
                       >
-                        {visit.type === 'not_home' ? 'Not Home' : 'Visit'}
+                        {visit.type === 'not_home'
+                          ? t.detail.notHomeBadge
+                          : t.detail.visitBadge}
                       </span>
                     </div>
 
@@ -455,16 +471,20 @@ export function PersonDetailSheet({
                         className="btn btn-sm"
                         style={{ minHeight: 28, padding: '0 8px' }}
                         onClick={() => openEditVisitForm(visit)}
-                        aria-label="Edit visit"
+                        aria-label={t.detail.editVisitAria}
                       >
                         <Edit3 size={13} />
                       </button>
                       <button
                         type="button"
                         className="btn btn-sm"
-                        style={{ minHeight: 28, padding: '0 8px', color: 'var(--danger)' }}
+                        style={{
+                          minHeight: 28,
+                          padding: '0 8px',
+                          color: 'var(--danger)',
+                        }}
                         onClick={() => handleDeleteVisit(visit.id)}
-                        aria-label="Delete visit"
+                        aria-label={t.detail.deleteVisitAria}
                       >
                         <Trash2 size={13} />
                       </button>
@@ -476,14 +496,14 @@ export function PersonDetailSheet({
                   ) : (
                     <p className="helper-text">
                       {visit.type === 'not_home'
-                        ? 'Stopped by — no answer.'
-                        : 'No discussion notes added.'}
+                        ? t.detail.stoppedByNoAnswer
+                        : t.detail.noDiscussionNotes}
                     </p>
                   )}
 
                   {visit.nextTopic && (
                     <p className="visit-next-topic">
-                      <strong>Next topic:</strong> {visit.nextTopic}
+                      <strong>{t.detail.nextTopicPrefix}</strong> {visit.nextTopic}
                     </p>
                   )}
                 </div>
@@ -500,13 +520,12 @@ export function PersonDetailSheet({
                 onClick={() => setConfirmDelete(true)}
               >
                 <Trash2 size={15} />
-                Delete Person Record
+                {t.detail.deletePersonRecord}
               </button>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <p className="helper-text" style={{ color: 'var(--danger)' }}>
-                  Delete this person and all {person.visits.length} logged visit
-                  {person.visits.length === 1 ? '' : 's'}? This cannot be undone.
+                  {t.detail.deleteConfirmText(person.visits.length)}
                 </p>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
@@ -515,7 +534,7 @@ export function PersonDetailSheet({
                     style={{ flex: 1 }}
                     onClick={() => setConfirmDelete(false)}
                   >
-                    Cancel
+                    {t.common.cancel}
                   </button>
                   <button
                     type="button"
@@ -526,7 +545,7 @@ export function PersonDetailSheet({
                       onClose();
                     }}
                   >
-                    Yes, Delete
+                    {t.detail.yesDelete}
                   </button>
                 </div>
               </div>

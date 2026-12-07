@@ -13,10 +13,12 @@ import {
 } from 'lucide-react';
 import {
   STATUS_META,
+  type AppLanguage,
   type GeoPoint,
   type Person,
   type PersonStatus,
 } from '../types/models';
+import { getTranslations } from '../i18n/translations';
 import {
   formatRelativeDate,
   getFullAddress,
@@ -32,6 +34,7 @@ interface PeopleViewProps {
   people: Person[];
   currentUserLocation: GeoPoint | null;
   units: 'imperial' | 'metric';
+  language: AppLanguage;
   onRequestLocation: () => Promise<GeoPoint | null>;
   onSelectPerson: (person: Person) => void;
   onAddPerson: () => void;
@@ -39,30 +42,33 @@ interface PeopleViewProps {
   onCopyBatchJson: (selected: Person[]) => void;
 }
 
-const FILTER_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
-  { value: 'active', label: 'Active' },
-  { value: 'interested', label: 'Interested' },
-  { value: 'follow_up', label: 'Follow-up' },
-  { value: 'not_home', label: 'Not Home' },
-  { value: 'archived', label: 'Archived' },
-  { value: 'all', label: 'All' },
-];
-
 export function PeopleView({
   people,
   currentUserLocation,
   units,
+  language,
   onRequestLocation,
   onSelectPerson,
   onAddPerson,
   onShareBatch,
   onCopyBatchJson,
 }: PeopleViewProps) {
+  const t = getTranslations(language);
+
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const [sortMode, setSortMode] = useState<SortMode>('nearest');
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  const filterOptions: Array<{ value: StatusFilter; label: string }> = [
+    { value: 'active', label: t.filters.active },
+    { value: 'interested', label: t.status.interested },
+    { value: 'follow_up', label: t.status.follow_up },
+    { value: 'not_home', label: t.status.not_home },
+    { value: 'archived', label: t.status.archived },
+    { value: 'all', label: t.filters.all },
+  ];
 
   const handleSortChange = (nextSort: SortMode) => {
     setSortMode(nextSort);
@@ -122,13 +128,13 @@ export function PeopleView({
       if (sortMode === 'oldest') {
         return a.latestVisit.localeCompare(b.latestVisit);
       }
-      return getPersonDisplayName(a.person).localeCompare(
-        getPersonDisplayName(b.person)
+      return getPersonDisplayName(a.person, language).localeCompare(
+        getPersonDisplayName(b.person, language)
       );
     });
 
     return withMeta;
-  }, [people, search, statusFilter, sortMode, currentUserLocation]);
+  }, [people, search, statusFilter, sortMode, currentUserLocation, language]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -154,11 +160,8 @@ export function PeopleView({
       <div className="container-narrow">
         <div className="page-header">
           <div>
-            <h1 className="page-title">Return Visits</h1>
-            <p className="page-subtitle">
-              {people.length} {people.length === 1 ? 'person' : 'people'} saved on
-              this device
-            </p>
+            <h1 className="page-title">{t.people.title}</h1>
+            <p className="page-subtitle">{t.people.savedOnDevice(people.length)}</p>
           </div>
 
           {people.length > 0 && (
@@ -171,7 +174,7 @@ export function PeopleView({
               }}
             >
               <CheckSquare size={15} />
-              {selectionMode ? 'Done' : 'Select'}
+              {selectionMode ? t.common.done : t.common.select}
             </button>
           )}
         </div>
@@ -180,11 +183,13 @@ export function PeopleView({
         <div className="search-bar">
           <Search size={17} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
           <input
+            id="rv-search"
+            name="search"
             type="search"
-            placeholder="Search name, address, notes, next topic…"
+            placeholder={t.people.searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search records"
+            aria-label={t.people.searchAriaLabel}
           />
           {search && (
             <button
@@ -196,7 +201,7 @@ export function PeopleView({
                 padding: 4,
               }}
               onClick={() => setSearch('')}
-              aria-label="Clear search"
+              aria-label={t.people.clearSearch}
             >
               <X size={16} />
             </button>
@@ -204,8 +209,8 @@ export function PeopleView({
         </div>
 
         {/* Status Filter Pills */}
-        <div className="filter-row" role="tablist" aria-label="Filter by status">
-          {FILTER_OPTIONS.map((opt) => (
+        <div className="filter-row" role="tablist" aria-label={t.filters.filterByStatus}>
+          {filterOptions.map((opt) => (
             <button
               key={opt.value}
               type="button"
@@ -222,8 +227,7 @@ export function PeopleView({
         {/* Sort & Count Toolbar */}
         <div className="toolbar-row">
           <span className="helper-text">
-            Showing {filteredAndSorted.length}{' '}
-            {filteredAndSorted.length === 1 ? 'record' : 'records'}
+            {t.people.showingCount(filteredAndSorted.length)}
           </span>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -234,19 +238,21 @@ export function PeopleView({
                 onClick={() => void onRequestLocation()}
               >
                 <Navigation size={13} />
-                Locate Me
+                {t.people.locateMe}
               </button>
             )}
             <select
+              id="rv-sort"
+              name="sort"
               className="select-inline"
               value={sortMode}
               onChange={(e) => handleSortChange(e.target.value as SortMode)}
-              aria-label="Sort records"
+              aria-label={t.people.sortAriaLabel}
             >
-              <option value="nearest">Sort: Nearest</option>
-              <option value="recent">Sort: Most Recent</option>
-              <option value="oldest">Sort: Needs Follow-up (Oldest)</option>
-              <option value="name">Sort: Name (A–Z)</option>
+              <option value="nearest">{t.people.sortNearest}</option>
+              <option value="recent">{t.people.sortRecent}</option>
+              <option value="oldest">{t.people.sortOldest}</option>
+              <option value="name">{t.people.sortName}</option>
             </select>
           </div>
         </div>
@@ -255,20 +261,21 @@ export function PeopleView({
         {people.length === 0 ? (
           <div className="empty-state">
             <UserPlus size={36} style={{ color: 'var(--accent)' }} />
-            <h3>No return visits yet</h3>
+            <h3>{t.people.emptyTitle}</h3>
             <p>
-              Tap <strong>+ Add</strong> right after knocking on a door to auto-fill
-              their address from GPS, jot down notes, and log your visit time.
+              {t.people.emptyBodyPrefix}
+              <strong>+ {t.tabs.addButton}</strong>
+              {t.people.emptyBodySuffix}
             </p>
             <button type="button" className="btn btn-primary" onClick={onAddPerson}>
               <UserPlus size={16} />
-              Add First Person
+              {t.people.addFirstPerson}
             </button>
           </div>
         ) : filteredAndSorted.length === 0 ? (
           <div className="empty-state">
-            <h3>No matching records</h3>
-            <p>Try clearing your search or switching the status filter.</p>
+            <h3>{t.people.noMatchesTitle}</h3>
+            <p>{t.people.noMatchesBody}</p>
             <button
               type="button"
               className="btn"
@@ -277,7 +284,7 @@ export function PeopleView({
                 setStatusFilter('all');
               }}
             >
-              Show All Records
+              {t.people.showAllRecords}
             </button>
           </div>
         ) : (
@@ -285,10 +292,9 @@ export function PeopleView({
             {filteredAndSorted.map(({ person, distance, latestVisit }) => {
               const statusMeta = STATUS_META[person.status];
               const isSelected = selectedIds.has(person.id);
-              const latestNote =
-                person.visits[0]?.nextTopic
-                  ? `Next: ${person.visits[0].nextTopic}`
-                  : person.visits[0]?.notes || person.description;
+              const latestNote = person.visits[0]?.nextTopic
+                ? `${t.people.nextPrefix}${person.visits[0].nextTopic}`
+                : person.visits[0]?.notes || person.description;
 
               return (
                 <button
@@ -311,7 +317,9 @@ export function PeopleView({
 
                   <div className="person-card-body">
                     <div className="person-card-top">
-                      <h3 className="person-name">{getPersonDisplayName(person)}</h3>
+                      <h3 className="person-name">
+                        {getPersonDisplayName(person, language)}
+                      </h3>
                       <span
                         className="status-badge"
                         style={{
@@ -319,7 +327,7 @@ export function PeopleView({
                           background: statusMeta.bgLight,
                         }}
                       >
-                        {statusMeta.label}
+                        {t.status[person.status]}
                       </span>
                     </div>
 
@@ -332,7 +340,7 @@ export function PeopleView({
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {getFullAddress(person)}
+                        {getFullAddress(person, language)}
                       </span>
                     </div>
 
@@ -345,11 +353,10 @@ export function PeopleView({
                       )}
                       <span className="meta-pill">
                         <Clock size={11} />
-                        {formatRelativeDate(latestVisit)}
+                        {formatRelativeDate(latestVisit, language)}
                       </span>
                       <span className="meta-pill">
-                        {person.visits.length}{' '}
-                        {person.visits.length === 1 ? 'visit' : 'visits'}
+                        {t.common.visitCount(person.visits.length)}
                       </span>
                     </div>
 
@@ -366,7 +373,7 @@ export function PeopleView({
       {selectionMode && (
         <div className="batch-bar">
           <div style={{ fontSize: 13.5, fontWeight: 700 }}>
-            {selectedIds.size} selected
+            {t.people.selectedCount(selectedIds.size)}
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
             <button
@@ -383,15 +390,15 @@ export function PeopleView({
               }}
             >
               {selectedIds.size === filteredAndSorted.length
-                ? 'Clear'
-                : 'Select All'}
+                ? t.common.clear
+                : t.common.selectAll}
             </button>
             <button
               type="button"
               className="btn btn-sm"
               disabled={selectedPeople.length === 0}
               onClick={() => onCopyBatchJson(selectedPeople)}
-              title="Copy JSON"
+              title={t.people.copyJsonTitle}
             >
               <Copy size={14} />
             </button>
@@ -405,7 +412,7 @@ export function PeopleView({
               }}
             >
               <Share2 size={14} />
-              Share ({selectedPeople.length})
+              {t.people.shareCount(selectedPeople.length)}
             </button>
           </div>
         </div>

@@ -8,10 +8,12 @@ import {
 } from 'lucide-react';
 import {
   STATUS_META,
+  type AppLanguage,
   type GeoPoint,
   type Person,
   type PersonStatus,
 } from '../types/models';
+import { getTranslations } from '../i18n/translations';
 import {
   fromLocalDateTimeInputValue,
   generateId,
@@ -28,6 +30,7 @@ import { MiniMapPicker } from './MiniMapPicker';
 interface PersonFormModalProps {
   existingPerson?: Person | null;
   currentUserLocation: GeoPoint | null;
+  language: AppLanguage;
   requestUserLocation: () => Promise<GeoPoint | null>;
   onSave: (person: Person) => Promise<void> | void;
   onClose: () => void;
@@ -38,10 +41,12 @@ const STATUSES: PersonStatus[] = ['interested', 'follow_up', 'not_home', 'archiv
 export function PersonFormModal({
   existingPerson,
   currentUserLocation,
+  language,
   requestUserLocation,
   onSave,
   onClose,
 }: PersonFormModalProps) {
+  const t = getTranslations(language);
   const isEditing = Boolean(existingPerson);
 
   const [name, setName] = useState(existingPerson?.name ?? '');
@@ -61,7 +66,6 @@ export function PersonFormModal({
     existingPerson?.bestTimeToVisit ?? ''
   );
 
-  // Initial visit (Visit #1) fields when creating a new person
   const [visitDateTime, setVisitDateTime] = useState(() =>
     toLocalDateTimeInputValue(new Date())
   );
@@ -80,28 +84,27 @@ export function PersonFormModal({
 
   const addressEditedByUserRef = useRef(false);
 
-  // Automatically grab current GPS + street address when adding a new person
   useEffect(() => {
     if (isEditing) return;
     let cancelled = false;
 
     const autoDetect = async () => {
       setIsLocating(true);
-      setGpsStatus('Detecting current GPS location…');
+      setGpsStatus(t.form.detectingGps);
 
       const pt = currentUserLocation ?? (await requestUserLocation());
       if (cancelled) return;
 
       if (!pt) {
         setIsLocating(false);
-        setGpsStatus('GPS unavailable — type an address or enter coordinates manually.');
+        setGpsStatus(t.form.gpsUnavailable);
         return;
       }
 
       setLocation(pt);
       setCoordsInput(formatCoordinates(pt));
       setShowMiniMap(true);
-      setGpsStatus('GPS locked. Looking up street address…');
+      setGpsStatus(t.form.gpsLockedLookup);
 
       const resolved = await reverseGeocode(pt.lat, pt.lng);
       if (cancelled) return;
@@ -109,13 +112,11 @@ export function PersonFormModal({
       setIsLocating(false);
       if (resolved && !addressEditedByUserRef.current) {
         setAddress(resolved);
-        setGpsStatus('Address filled from GPS. Edit house # or drag pin if needed.');
+        setGpsStatus(t.form.addressFilledFromGps);
       } else if (!resolved) {
-        setGpsStatus(
-          'GPS saved. Address lookup unavailable (offline or no street match) — type address if known.'
-        );
+        setGpsStatus(t.form.gpsSavedNoAddress);
       } else {
-        setGpsStatus('GPS locked.');
+        setGpsStatus(t.form.gpsLocked);
       }
     };
 
@@ -131,53 +132,53 @@ export function PersonFormModal({
     setFormError(null);
     setGeocodeMatches([]);
     setIsLocating(true);
-    setGpsStatus('Getting fresh GPS fix…');
+    setGpsStatus(t.form.gettingFreshGps);
     const pt = await requestUserLocation();
     if (!pt) {
       setIsLocating(false);
-      setGpsStatus('Could not read GPS. Check Location Services or enter manually.');
+      setGpsStatus(t.form.gpsReadFailed);
       return;
     }
     setLocation(pt);
     setCoordsInput(formatCoordinates(pt));
     setShowMiniMap(true);
-    setGpsStatus('GPS updated. Looking up street address…');
+    setGpsStatus(t.form.gpsUpdatedLookup);
     const resolved = await reverseGeocode(pt.lat, pt.lng);
     setIsLocating(false);
     if (resolved) {
       setAddress(resolved);
-      setGpsStatus('Address updated from current GPS.');
+      setGpsStatus(t.form.addressUpdatedFromGps);
     } else {
-      setGpsStatus('GPS coordinates updated (offline or no street match).');
+      setGpsStatus(t.form.gpsUpdatedOffline);
     }
   };
 
   const handleLookupAddress = async () => {
     if (!address.trim()) {
-      setFormError('Enter a street address to look up on the map.');
+      setFormError(t.form.enterAddressPrompt);
       return;
     }
     setFormError(null);
     setIsLookingUpAddress(true);
     setGeocodeMatches([]);
     try {
-      const results = await forwardGeocode(address);
+      const results = await forwardGeocode(address, language);
       if (results.length === 0) {
-        setGpsStatus('No map matches found for that address. Try adding city/state or drop a pin.');
+        setGpsStatus(t.form.noMapMatches);
       } else if (results.length === 1) {
         const hit = results[0];
         const pt = { lat: hit.lat, lng: hit.lng };
         setLocation(pt);
         setCoordsInput(formatCoordinates(pt));
         setShowMiniMap(true);
-        setGpsStatus(`Map pin placed at: ${hit.shortAddress}`);
+        setGpsStatus(t.form.mapPinPlaced(hit.shortAddress));
       } else {
         setGeocodeMatches(results);
-        setGpsStatus('Select the matching address below to place the map pin:');
+        setGpsStatus(t.form.selectMatchingAddress);
       }
     } catch (err) {
       setGpsStatus(
-        err instanceof Error ? err.message : 'Address lookup failed.'
+        err instanceof Error ? err.message : t.form.addressLookupFailed
       );
     } finally {
       setIsLookingUpAddress(false);
@@ -188,18 +189,18 @@ export function PersonFormModal({
     setFormError(null);
     if (!coordsInput.trim()) {
       setLocation(null);
-      setGpsStatus('GPS coordinates cleared.');
+      setGpsStatus(t.form.gpsCleared);
       return;
     }
     const parsed = parseCoordinatesInput(coordsInput);
     if (!parsed) {
-      setFormError('Invalid GPS coordinates. Use format like: 37.7749, -122.4194');
+      setFormError(t.form.invalidCoords);
       return;
     }
     setLocation(parsed);
     setCoordsInput(formatCoordinates(parsed));
     setShowMiniMap(true);
-    setGpsStatus('Manual GPS coordinates applied.');
+    setGpsStatus(t.form.manualCoordsApplied);
   };
 
   const handleReverseFromPin = async () => {
@@ -209,28 +210,27 @@ export function PersonFormModal({
     setIsLocating(false);
     if (resolved) {
       setAddress(resolved);
-      setGpsStatus('Address refreshed from pin location.');
+      setGpsStatus(t.form.addressRefreshedFromPin);
     } else {
-      setGpsStatus('Could not look up address for this pin (offline or no street match).');
+      setGpsStatus(t.form.pinReverseFailed);
     }
   };
 
   const handlePinChange = (pt: GeoPoint) => {
     setLocation(pt);
     setCoordsInput(formatCoordinates(pt));
-    setGpsStatus('Pin adjusted. Tap "Refresh Address" if you want to update the street address.');
+    setGpsStatus(t.form.pinAdjusted);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
-    // If user typed coordinates without clicking Apply, parse them now
     let finalLocation = location;
     if (coordsInput.trim() && coordsInput.trim() !== formatCoordinates(location)) {
       const parsed = parseCoordinatesInput(coordsInput);
       if (!parsed) {
-        setFormError('Invalid GPS coordinates. Use format like: 37.7749, -122.4194');
+        setFormError(t.form.invalidCoords);
         return;
       }
       finalLocation = parsed;
@@ -244,7 +244,7 @@ export function PersonFormModal({
       !finalLocation &&
       !description.trim()
     ) {
-      setFormError('Add at least a name, address, GPS location, or note.');
+      setFormError(t.form.requireOneField);
       return;
     }
 
@@ -301,16 +301,18 @@ export function PersonFormModal({
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={isEditing ? 'Edit Person' : 'Add Person'}
+        aria-label={isEditing ? t.form.editTitle : t.form.newTitle}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sheet-header">
-          <h2 className="sheet-title">{isEditing ? 'Edit Record' : 'New Return Visit'}</h2>
+          <h2 className="sheet-title">
+            {isEditing ? t.form.editTitle : t.form.newTitle}
+          </h2>
           <button
             type="button"
             className="btn btn-icon"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t.common.close}
           >
             <X size={18} />
           </button>
@@ -322,7 +324,7 @@ export function PersonFormModal({
           {/* Location & Address */}
           <div className="form-section">
             <div className="form-section-title">
-              <span>Location &amp; Address</span>
+              <span>{t.form.locationSection}</span>
               <button
                 type="button"
                 className="btn btn-soft btn-sm"
@@ -334,20 +336,20 @@ export function PersonFormModal({
                 ) : (
                   <Crosshair size={14} />
                 )}
-                Use GPS
+                {t.form.useGps}
               </button>
             </div>
 
             {gpsStatus && <p className="helper-text">{gpsStatus}</p>}
 
             <div className="field">
-              <label htmlFor="rv-address">Street Address</label>
+              <label htmlFor="rv-address">{t.form.streetAddress}</label>
               <div className="input-with-btn">
                 <input
                   id="rv-address"
                   className="input"
                   type="text"
-                  placeholder="123 Oak St, Springfield"
+                  placeholder={t.form.streetAddressPlaceholder}
                   value={address}
                   onChange={(e) => {
                     addressEditedByUserRef.current = true;
@@ -359,14 +361,14 @@ export function PersonFormModal({
                   className="btn btn-sm"
                   onClick={handleLookupAddress}
                   disabled={isLookingUpAddress || !address.trim()}
-                  title="Find address on map"
+                  title={t.form.pinButtonTitle}
                 >
                   {isLookingUpAddress ? (
-                    <Loader2 size={15} />
+                    <Loader2 size={15} className="spin" />
                   ) : (
                     <Search size={15} />
                   )}
-                  Pin
+                  {t.form.pinButton}
                 </button>
               </div>
             </div>
@@ -385,7 +387,7 @@ export function PersonFormModal({
                       setCoordsInput(formatCoordinates(pt));
                       setShowMiniMap(true);
                       setGeocodeMatches([]);
-                      setGpsStatus('Map pin updated from selected address.');
+                      setGpsStatus(t.form.mapPinPlaced(m.shortAddress));
                     }}
                   >
                     <strong>{m.shortAddress}</strong>
@@ -397,26 +399,26 @@ export function PersonFormModal({
 
             <div className="field-row">
               <div className="field">
-                <label htmlFor="rv-unit">Apt / Unit / Door</label>
+                <label htmlFor="rv-unit">{t.form.aptUnitDoor}</label>
                 <input
                   id="rv-unit"
                   className="input"
                   type="text"
-                  placeholder="Apt 2B, Blue door"
+                  placeholder={t.form.aptPlaceholder}
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                 />
               </div>
 
               <div className="field">
-                <label htmlFor="rv-coords">GPS (Lat, Lng)</label>
+                <label htmlFor="rv-coords">{t.form.gpsLatLng}</label>
                 <div className="input-with-btn">
                   <input
                     id="rv-coords"
                     className="input"
                     type="text"
                     inputMode="decimal"
-                    placeholder="37.7749, -122.4194"
+                    placeholder="40.8101, -73.9265"
                     value={coordsInput}
                     onChange={(e) => setCoordsInput(e.target.value)}
                     onBlur={handleApplyManualCoords}
@@ -432,7 +434,7 @@ export function PersonFormModal({
                 onClick={() => setShowMiniMap((v) => !v)}
               >
                 <MapPin size={14} />
-                {showMiniMap ? 'Hide Map Pin Picker' : 'Adjust Pin on Map'}
+                {showMiniMap ? t.form.hideMapPicker : t.form.adjustPinOnMap}
               </button>
               {location && (
                 <button
@@ -441,7 +443,7 @@ export function PersonFormModal({
                   onClick={handleReverseFromPin}
                   disabled={isLocating}
                 >
-                  Refresh Address from Pin
+                  {t.form.refreshAddressFromPin}
                 </button>
               )}
             </div>
@@ -453,31 +455,29 @@ export function PersonFormModal({
                   fallbackCenter={currentUserLocation}
                   onChange={handlePinChange}
                 />
-                <p className="helper-text">
-                  Tap the map or drag the blue pin to mark the exact house.
-                </p>
+                <p className="helper-text">{t.form.miniMapHint}</p>
               </>
             )}
           </div>
 
           {/* Person Details */}
           <div className="form-section">
-            <h3 className="form-section-title">Person Details</h3>
+            <h3 className="form-section-title">{t.form.personDetailsSection}</h3>
 
             <div className="field">
-              <label htmlFor="rv-name">Name (optional)</label>
+              <label htmlFor="rv-name">{t.form.nameOptional}</label>
               <input
                 id="rv-name"
                 className="input"
                 type="text"
-                placeholder="Leave blank if they didn't share their name"
+                placeholder={t.form.namePlaceholder}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
 
             <div className="field">
-              <label>Status</label>
+              <label>{t.form.statusLabel}</label>
               <div className="status-grid">
                 {STATUSES.map((s) => (
                   <button
@@ -494,30 +494,30 @@ export function PersonFormModal({
                         background: STATUS_META[s].color,
                       }}
                     />
-                    {STATUS_META[s].label}
+                    {t.status[s]}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="field">
-              <label htmlFor="rv-description">About Person / House</label>
+              <label htmlFor="rv-description">{t.form.aboutLabel}</label>
               <textarea
                 id="rv-description"
                 className="textarea"
-                placeholder="Helpful details to remember them (e.g., friendly retired teacher, red porch, has two dogs)…"
+                placeholder={t.form.aboutPlaceholder}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
 
             <div className="field">
-              <label htmlFor="rv-best-time">Best Time to Visit</label>
+              <label htmlFor="rv-best-time">{t.form.bestTimeLabel}</label>
               <input
                 id="rv-best-time"
                 className="input"
                 type="text"
-                placeholder="e.g., Saturday mornings, weekdays after 5pm"
+                placeholder={t.form.bestTimePlaceholder}
                 value={bestTimeToVisit}
                 onChange={(e) => setBestTimeToVisit(e.target.value)}
               />
@@ -527,10 +527,10 @@ export function PersonFormModal({
           {/* Initial Visit #1 when creating */}
           {!isEditing && (
             <div className="form-section">
-              <h3 className="form-section-title">Visit #1 (Logged Automatically)</h3>
+              <h3 className="form-section-title">{t.form.initialVisitSection}</h3>
 
               <div className="field">
-                <label htmlFor="rv-visit-time">Date &amp; Time</label>
+                <label htmlFor="rv-visit-time">{t.form.dateTimeLabel}</label>
                 <input
                   id="rv-visit-time"
                   className="input"
@@ -541,23 +541,23 @@ export function PersonFormModal({
               </div>
 
               <div className="field">
-                <label htmlFor="rv-visit-notes">What We Discussed</label>
+                <label htmlFor="rv-visit-notes">{t.form.discussedLabel}</label>
                 <textarea
                   id="rv-visit-notes"
                   className="textarea"
-                  placeholder="Key points from your conversation…"
+                  placeholder={t.form.discussedPlaceholder}
                   value={initialNotes}
                   onChange={(e) => setInitialNotes(e.target.value)}
                 />
               </div>
 
               <div className="field">
-                <label htmlFor="rv-next-topic">Next Topic / Follow-up Question</label>
+                <label htmlFor="rv-next-topic">{t.form.nextTopicLabel}</label>
                 <input
                   id="rv-next-topic"
                   className="input"
                   type="text"
-                  placeholder="What to bring up on the next visit"
+                  placeholder={t.form.nextTopicPlaceholder}
                   value={initialNextTopic}
                   onChange={(e) => setInitialNextTopic(e.target.value)}
                 />
@@ -568,7 +568,7 @@ export function PersonFormModal({
 
         <div className="sheet-footer">
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button
             type="submit"
@@ -577,7 +577,11 @@ export function PersonFormModal({
             style={{ flex: 1 }}
             disabled={saving}
           >
-            {saving ? 'Saving…' : isEditing ? 'Save Changes' : 'Save Return Visit'}
+            {saving
+              ? t.common.saving
+              : isEditing
+              ? t.form.saveChanges
+              : t.form.saveReturnVisit}
           </button>
         </div>
       </div>

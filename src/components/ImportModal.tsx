@@ -7,7 +7,8 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import type { Person } from '../types/models';
+import type { AppLanguage, Person } from '../types/models';
+import { getTranslations } from '../i18n/translations';
 import {
   analyzeImport,
   parseImportJson,
@@ -19,15 +20,19 @@ type ImportMode = 'merge' | 'replace';
 
 interface ImportModalProps {
   existingPeople: Person[];
+  language: AppLanguage;
   onConfirmImport: (incoming: Person[], mode: ImportMode) => Promise<void> | void;
   onClose: () => void;
 }
 
 export function ImportModal({
   existingPeople,
+  language,
   onConfirmImport,
   onClose,
 }: ImportModalProps) {
+  const t = getTranslations(language);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [rawText, setRawText] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
@@ -61,7 +66,7 @@ export function ImportModal({
       const content = await file.text();
       handleAnalyzeText(content, file.name);
     } catch {
-      setParseResult({ ok: false, error: 'Could not read the selected file.' });
+      setParseResult({ ok: false, error: t.importModal.readFileError });
     }
   };
 
@@ -93,16 +98,16 @@ export function ImportModal({
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="Import JSON Records"
+        aria-label={t.importModal.title}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sheet-header">
-          <h2 className="sheet-title">Import Shared JSON</h2>
+          <h2 className="sheet-title">{t.importModal.title}</h2>
           <button
             type="button"
             className="btn btn-icon"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t.common.close}
           >
             <X size={18} />
           </button>
@@ -111,7 +116,7 @@ export function ImportModal({
         <div className="sheet-body">
           {/* File Picker & Paste Area */}
           <div className="form-section">
-            <h3 className="form-section-title">1. Load JSON File or Paste Text</h3>
+            <h3 className="form-section-title">{t.importModal.step1Title}</h3>
 
             <input
               ref={fileInputRef}
@@ -129,7 +134,7 @@ export function ImportModal({
                 onClick={() => fileInputRef.current?.click()}
               >
                 <FileUp size={16} />
-                Choose .json File
+                {t.importModal.chooseJsonFile}
               </button>
               <button
                 type="button"
@@ -137,22 +142,25 @@ export function ImportModal({
                 onClick={() => void handlePasteFromClipboard()}
               >
                 <ClipboardPaste size={16} />
-                Paste
+                {t.importModal.paste}
               </button>
             </div>
 
             {fileName && (
               <p className="helper-text">
-                Loaded file: <strong>{fileName}</strong>
+                {t.importModal.loadedFile} <strong>{fileName}</strong>
               </p>
             )}
 
             <div className="field">
-              <label htmlFor="import-json-text">Or paste JSON from Messages</label>
+              <label htmlFor="import-json-text">{t.importModal.pasteLabel}</label>
               <textarea
                 id="import-json-text"
                 className="textarea"
-                style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5 }}
+                style={{
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  fontSize: 12.5,
+                }}
                 placeholder='{"schema": "return-visit", "records": [...]}'
                 value={rawText}
                 onChange={(e) => handleAnalyzeText(e.target.value, undefined)}
@@ -174,26 +182,28 @@ export function ImportModal({
               )}
 
               <div className="form-section">
-                <h3 className="form-section-title">2. Preview ({preview.totalIncoming} Found)</h3>
+                <h3 className="form-section-title">
+                  {t.importModal.step2Title(preview.totalIncoming)}
+                </h3>
 
                 <div className="stat-grid">
                   <div className="stat-card">
                     <div className="stat-value" style={{ color: 'var(--success)' }}>
                       +{preview.newPeopleCount}
                     </div>
-                    <div className="stat-label">New People</div>
+                    <div className="stat-label">{t.importModal.statNewPeople}</div>
                   </div>
                   <div className="stat-card">
                     <div className="stat-value" style={{ color: 'var(--accent)' }}>
                       {preview.matchedPeopleCount}
                     </div>
-                    <div className="stat-label">Existing Match</div>
+                    <div className="stat-label">{t.importModal.statExistingMatch}</div>
                   </div>
                   <div className="stat-card">
                     <div className="stat-value">
                       +{preview.newVisitsOnExistingCount}
                     </div>
-                    <div className="stat-label">Merged Visits</div>
+                    <div className="stat-label">{t.importModal.statMergedVisits}</div>
                   </div>
                 </div>
 
@@ -212,9 +222,9 @@ export function ImportModal({
                   >
                     <GitMerge size={16} style={{ flexShrink: 0 }} />
                     <div>
-                      <div>Smart Merge (Recommended)</div>
+                      <div>{t.importModal.smartMergeTitle}</div>
                       <div className="helper-text" style={{ fontWeight: 400 }}>
-                        Adds new people and merges visit logs for matching records without deleting existing data.
+                        {t.importModal.smartMergeDesc}
                       </div>
                     </div>
                   </button>
@@ -235,21 +245,21 @@ export function ImportModal({
                   >
                     <RefreshCw size={16} style={{ flexShrink: 0 }} />
                     <div>
-                      <div>Replace All Existing Data</div>
+                      <div>{t.importModal.replaceAllTitle}</div>
                       <div className="helper-text" style={{ fontWeight: 400 }}>
-                        Overwrites all {existingPeople.length} records currently on this device (best for restoring a full backup).
+                        {t.importModal.replaceAllDesc(existingPeople.length)}
                       </div>
                     </div>
                   </button>
                 </div>
 
                 {mode === 'replace' && existingPeople.length > 0 && (
-                  <div className="error-banner" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <div
+                    className="error-banner"
+                    style={{ display: 'flex', gap: 8, alignItems: 'center' }}
+                  >
                     <AlertTriangle size={16} style={{ flexShrink: 0 }} />
-                    <span>
-                      This will permanently replace your current {existingPeople.length} local{' '}
-                      {existingPeople.length === 1 ? 'record' : 'records'}.
-                    </span>
+                    <span>{t.importModal.replaceWarning(existingPeople.length)}</span>
                   </div>
                 )}
 
@@ -287,7 +297,7 @@ export function ImportModal({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {getPersonDisplayName(item.incoming)}
+                          {getPersonDisplayName(item.incoming, language)}
                         </div>
                         <div
                           className="helper-text"
@@ -297,7 +307,7 @@ export function ImportModal({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {getFullAddress(item.incoming)}
+                          {getFullAddress(item.incoming, language)}
                         </div>
                       </div>
                       <span
@@ -316,9 +326,9 @@ export function ImportModal({
                       >
                         {item.matchedExisting
                           ? item.newVisitsCount > 0
-                            ? `Merge (+${item.newVisitsCount} visits)`
-                            : 'Match (update)'
-                          : `New (${item.incoming.visits.length}v)`}
+                            ? t.importModal.badgeMergeVisits(item.newVisitsCount)
+                            : t.importModal.badgeMatchUpdate
+                          : t.importModal.badgeNew(item.incoming.visits.length)}
                       </span>
                     </div>
                   ))}
@@ -330,7 +340,7 @@ export function ImportModal({
 
         <div className="sheet-footer">
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button
             type="button"
@@ -340,14 +350,14 @@ export function ImportModal({
             onClick={() => void handleConfirm()}
           >
             {importing
-              ? 'Importing…'
+              ? t.importModal.importing
               : mode === 'replace'
-              ? `Replace All (${parseResult && parseResult.ok ? parseResult.records.length : 0})`
-              : `Merge ${parseResult && parseResult.ok ? parseResult.records.length : 0} Record${
-                  parseResult && parseResult.ok && parseResult.records.length === 1
-                    ? ''
-                    : 's'
-                }`}
+              ? t.importModal.confirmReplace(
+                  parseResult && parseResult.ok ? parseResult.records.length : 0
+                )
+              : t.importModal.confirmMerge(
+                  parseResult && parseResult.ok ? parseResult.records.length : 0
+                )}
           </button>
         </div>
       </div>

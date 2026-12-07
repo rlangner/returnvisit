@@ -7,6 +7,7 @@ import {
   type Person,
   type Visit,
 } from './types/models';
+import { getTranslations } from './i18n/translations';
 import {
   deletePerson,
   getAllPeople,
@@ -52,7 +53,8 @@ export function App() {
   const [focusMapPersonId, setFocusMapPersonId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
-  const geo = useGeolocation(activeTab === 'map');
+  const t = getTranslations(settings.language);
+  const geo = useGeolocation(activeTab === 'map', settings.language);
 
   const showToast = useCallback((message: string, undoAction?: () => void) => {
     setToast({ message, undoAction });
@@ -60,7 +62,10 @@ export function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), toast.undoAction ? 5000 : 3000);
+    const timer = window.setTimeout(
+      () => setToast(null),
+      toast.undoAction ? 5000 : 3000
+    );
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -85,7 +90,7 @@ export function App() {
     };
   }, []);
 
-  // Apply theme override to document root
+  // Apply theme override & document language
   useEffect(() => {
     const root = document.documentElement;
     if (settings.theme === 'system') {
@@ -93,7 +98,8 @@ export function App() {
     } else {
       root.setAttribute('data-theme', settings.theme);
     }
-  }, [settings.theme]);
+    root.lang = settings.language;
+  }, [settings.theme, settings.language]);
 
   const selectedPerson = useMemo(
     () => people.find((p) => p.id === selectedPersonId) ?? null,
@@ -115,9 +121,10 @@ export function App() {
           : [person, ...prev];
         return next.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       });
-      showToast(editingPerson ? 'Record updated' : 'Return visit saved');
+      const tr = getTranslations(settings.language);
+      showToast(editingPerson ? tr.toasts.recordUpdated : tr.toasts.returnVisitSaved);
     },
-    [editingPerson, showToast]
+    [editingPerson, settings.language, showToast]
   );
 
   const handleUpdatePerson = useCallback(async (updated: Person) => {
@@ -133,9 +140,9 @@ export function App() {
     async (id: string) => {
       await deletePerson(id);
       setPeople((prev) => prev.filter((p) => p.id !== id));
-      showToast('Record deleted');
+      showToast(getTranslations(settings.language).toasts.recordDeleted);
     },
-    [showToast]
+    [settings.language, showToast]
   );
 
   const handleQuickNotHome = useCallback(
@@ -155,11 +162,11 @@ export function App() {
         updatedAt: now,
       };
       await handleUpdatePerson(updated);
-      showToast('Logged "Not Home" visit', () => {
+      showToast(getTranslations(settings.language).toasts.loggedNotHome, () => {
         void handleUpdatePerson(previous);
       });
     },
-    [handleUpdatePerson, showToast]
+    [handleUpdatePerson, settings.language, showToast]
   );
 
   const handleShareRecords = useCallback(
@@ -175,10 +182,11 @@ export function App() {
         });
       }
 
+      const tr = getTranslations(settings.language);
       showToast(
         outcome === 'shared'
-          ? `Shared ${records.length} ${records.length === 1 ? 'record' : 'records'} via JSON`
-          : `Downloaded JSON (${records.length} ${records.length === 1 ? 'record' : 'records'})`
+          ? tr.toasts.sharedRecords(records.length)
+          : tr.toasts.downloadedRecords(records.length)
       );
     },
     [handleUpdateSettings, settings, showToast]
@@ -188,32 +196,32 @@ export function App() {
     async (records: Person[], scope: ExportScope) => {
       if (records.length === 0) return;
       const ok = await copyRecordsJsonToClipboard(records, scope);
+      const tr = getTranslations(settings.language);
       showToast(
-        ok
-          ? `Copied JSON for ${records.length} ${records.length === 1 ? 'record' : 'records'}`
-          : 'Could not copy to clipboard'
+        ok ? tr.toasts.copiedJson(records.length) : tr.toasts.copyFailed
       );
     },
-    [showToast]
+    [settings.language, showToast]
   );
 
   const handleConfirmImport = useCallback(
     async (incoming: Person[], mode: 'merge' | 'replace') => {
+      const tr = getTranslations(settings.language);
       if (mode === 'replace') {
         const sorted = [...incoming].sort((a, b) =>
           b.updatedAt.localeCompare(a.updatedAt)
         );
         await replaceAllPeople(sorted);
         setPeople(sorted);
-        showToast(`Restored ${sorted.length} ${sorted.length === 1 ? 'record' : 'records'}`);
+        showToast(tr.toasts.restoredRecords(sorted.length));
       } else {
         const merged = applySmartMerge(people, incoming);
         await saveManyPeople(merged);
         setPeople(merged);
-        showToast(`Merged ${incoming.length} ${incoming.length === 1 ? 'record' : 'records'}`);
+        showToast(tr.toasts.mergedRecords(incoming.length));
       }
     },
-    [people, showToast]
+    [people, settings.language, showToast]
   );
 
   const handleLoadSampleData = useCallback(async () => {
@@ -227,8 +235,12 @@ export function App() {
         name: 'Maria Gonzalez',
         address: '412 Maple Ave',
         unit: 'Green porch',
-        location: { lat: Number((base.lat + 0.0012).toFixed(6)), lng: Number((base.lng + 0.0009).toFixed(6)) },
-        description: 'Very warm and curious. Retired nurse, likes gardening in the front yard.',
+        location: {
+          lat: Number((base.lat + 0.0012).toFixed(6)),
+          lng: Number((base.lng + 0.0009).toFixed(6)),
+        },
+        description:
+          'Very warm and curious. Retired nurse, likes gardening in the front yard.',
         status: 'interested',
         bestTimeToVisit: 'Saturday mornings',
         visits: [
@@ -236,7 +248,8 @@ export function App() {
             id: generateId(),
             timestamp: hoursAgo(26),
             type: 'visit',
-            notes: 'Had a great 10-minute chat on the porch about community support and hope for the future.',
+            notes:
+              'Had a great 10-minute chat on the porch about community support and hope for the future.',
             nextTopic: 'Bring the printed overview she asked about',
           },
         ],
@@ -248,7 +261,10 @@ export function App() {
         name: 'David Chen',
         address: '438 Maple Ave',
         unit: 'Apt 2B',
-        location: { lat: Number((base.lat + 0.0017).toFixed(6)), lng: Number((base.lng + 0.0014).toFixed(6)) },
+        location: {
+          lat: Number((base.lat + 0.0017).toFixed(6)),
+          lng: Number((base.lng + 0.0014).toFixed(6)),
+        },
         description: 'Works from home on Fridays. Asked thoughtful questions.',
         status: 'follow_up',
         bestTimeToVisit: 'Fridays after 4pm',
@@ -264,7 +280,8 @@ export function App() {
             id: generateId(),
             timestamp: hoursAgo(96),
             type: 'visit',
-            notes: 'Brief intro at the door; invited me to stop back next week when he has more time.',
+            notes:
+              'Brief intro at the door; invited me to stop back next week when he has more time.',
             nextTopic: 'Answer his question about practical daily tips',
           },
         ],
@@ -276,8 +293,12 @@ export function App() {
         name: '',
         address: '509 Cedar St',
         unit: 'Blue door',
-        location: { lat: Number((base.lat + 0.0028).toFixed(6)), lng: Number((base.lng - 0.0015).toFixed(6)) },
-        description: 'Young couple with a golden retriever. Didn’t catch their names yet.',
+        location: {
+          lat: Number((base.lat + 0.0028).toFixed(6)),
+          lng: Number((base.lng - 0.0015).toFixed(6)),
+        },
+        description:
+          'Young couple with a golden retriever. Didn’t catch their names yet.',
         status: 'interested',
         bestTimeToVisit: 'Sunday afternoons',
         visits: [
@@ -285,7 +306,8 @@ export function App() {
             id: generateId(),
             timestamp: hoursAgo(50),
             type: 'visit',
-            notes: 'Showed strong interest in our topic and asked if we visit the neighborhood regularly.',
+            notes:
+              'Showed strong interest in our topic and asked if we visit the neighborhood regularly.',
             nextTopic: 'Introduce myself again and ask their names',
           },
         ],
@@ -297,7 +319,10 @@ export function App() {
         name: 'Robert & Linda',
         address: '615 Birch Ln',
         unit: '',
-        location: { lat: Number((base.lat - 0.0041).toFixed(6)), lng: Number((base.lng + 0.0022).toFixed(6)) },
+        location: {
+          lat: Number((base.lat - 0.0041).toFixed(6)),
+          lng: Number((base.lng + 0.0022).toFixed(6)),
+        },
         description: 'Brick house on the corner. Usually home on weekday evenings.',
         status: 'follow_up',
         bestTimeToVisit: 'Tue/Thu evenings',
@@ -306,7 +331,8 @@ export function App() {
             id: generateId(),
             timestamp: hoursAgo(140),
             type: 'visit',
-            notes: 'Linda appreciated our conversation and wanted Robert to hear it too.',
+            notes:
+              'Linda appreciated our conversation and wanted Robert to hear it too.',
             nextTopic: 'Share follow-up notes with both of them',
           },
         ],
@@ -318,7 +344,10 @@ export function App() {
         name: 'Sam Patel',
         address: '420 Maple Ave',
         unit: '',
-        location: { lat: Number((base.lat + 0.0014).toFixed(6)), lng: Number((base.lng + 0.0011).toFixed(6)) },
+        location: {
+          lat: Number((base.lat + 0.0014).toFixed(6)),
+          lng: Number((base.lng + 0.0011).toFixed(6)),
+        },
         description: 'Friendly neighbor next to Maria. Short talk while getting mail.',
         status: 'not_home',
         bestTimeToVisit: 'Weekends',
@@ -338,9 +367,9 @@ export function App() {
 
     await saveManyPeople(samples);
     setPeople(samples);
-    showToast('Loaded 5 sample return visits');
+    showToast(getTranslations(settings.language).toasts.loadedSample);
     setActiveTab('map');
-  }, [geo.location, showToast]);
+  }, [geo.location, settings.language, showToast]);
 
   return (
     <div className="app-shell">
@@ -356,7 +385,7 @@ export function App() {
               fontWeight: 600,
             }}
           >
-            Loading Return Visit…
+            {t.common.loading}
           </div>
         ) : (
           <>
@@ -365,6 +394,7 @@ export function App() {
                 people={people}
                 currentUserLocation={geo.location}
                 units={settings.units}
+                language={settings.language}
                 onRequestLocation={geo.requestOnce}
                 onSelectPerson={(p) => setSelectedPersonId(p.id)}
                 onAddPerson={() => {
@@ -383,6 +413,7 @@ export function App() {
                 accuracyMeters={geo.accuracy}
                 locationError={geo.error}
                 units={settings.units}
+                language={settings.language}
                 focusPersonId={focusMapPersonId}
                 onClearFocusPerson={() => setFocusMapPersonId(null)}
                 onRequestLocation={geo.requestOnce}
@@ -410,7 +441,7 @@ export function App() {
         )}
       </main>
 
-      {/* Quick + Add Floating Button on People & Data Tabs (or Map if desired) */}
+      {/* Quick + Add Floating Button */}
       {activeTab !== 'map' && (
         <button
           type="button"
@@ -419,22 +450,22 @@ export function App() {
             setEditingPerson(null);
             setShowAddModal(true);
           }}
-          aria-label="Add return visit"
+          aria-label={t.tabs.addAriaLabel}
         >
           <Plus size={20} strokeWidth={2.5} />
-          Add
+          {t.tabs.addButton}
         </button>
       )}
 
       {/* Bottom Tab Bar */}
-      <nav className="tab-bar" aria-label="Primary navigation">
+      <nav className="tab-bar" aria-label={t.tabs.primaryNav}>
         <button
           type="button"
           className={`tab-btn ${activeTab === 'people' ? 'active' : ''}`}
           onClick={() => setActiveTab('people')}
         >
           <Users size={22} />
-          <span>People</span>
+          <span>{t.tabs.people}</span>
         </button>
         <button
           type="button"
@@ -442,7 +473,7 @@ export function App() {
           onClick={() => setActiveTab('map')}
         >
           <MapIcon size={22} />
-          <span>Map</span>
+          <span>{t.tabs.map}</span>
         </button>
         <button
           type="button"
@@ -450,7 +481,7 @@ export function App() {
           onClick={() => setActiveTab('data')}
         >
           <Database size={22} />
-          <span>Data</span>
+          <span>{t.tabs.data}</span>
         </button>
       </nav>
 
@@ -459,6 +490,7 @@ export function App() {
         <PersonFormModal
           existingPerson={editingPerson}
           currentUserLocation={geo.location}
+          language={settings.language}
           requestUserLocation={geo.requestOnce}
           onSave={handleSavePerson}
           onClose={() => {
@@ -474,6 +506,7 @@ export function App() {
           person={selectedPerson}
           currentUserLocation={geo.location}
           units={settings.units}
+          language={settings.language}
           onUpdatePerson={handleUpdatePerson}
           onDeletePerson={handleDeletePerson}
           onEditPerson={(person) => {
@@ -496,6 +529,7 @@ export function App() {
       {showImportModal && (
         <ImportModal
           existingPeople={people}
+          language={settings.language}
           onConfirmImport={handleConfirmImport}
           onClose={() => setShowImportModal(false)}
         />
@@ -514,7 +548,7 @@ export function App() {
                 setToast(null);
               }}
             >
-              Undo
+              {t.common.undo}
             </button>
           )}
         </div>

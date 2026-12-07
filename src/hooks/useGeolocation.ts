@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GeoPoint } from '../types/models';
+import type { AppLanguage, GeoPoint } from '../types/models';
+import { getTranslations } from '../i18n/translations';
 
 export interface GeolocationState {
   location: GeoPoint | null;
@@ -10,14 +11,24 @@ export interface GeolocationState {
   requestOnce: () => Promise<GeoPoint | null>;
 }
 
-export function useGeolocation(watchActive: boolean): GeolocationState {
+type GeoErrorCode =
+  | 'notSupported'
+  | 'generic'
+  | 'permissionDenied'
+  | 'positionUnavailable'
+  | 'timeout';
+
+export function useGeolocation(
+  watchActive: boolean,
+  language: AppLanguage = 'en'
+): GeolocationState {
   const supported =
     typeof navigator !== 'undefined' && 'geolocation' in navigator;
 
   const [location, setLocation] = useState<GeoPoint | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<GeoErrorCode | null>(null);
   const watchIdRef = useRef<number | null>(null);
 
   const handlePosition = useCallback((pos: GeolocationPosition) => {
@@ -26,30 +37,30 @@ export function useGeolocation(watchActive: boolean): GeolocationState {
       lng: Number(pos.coords.longitude.toFixed(6)),
     });
     setAccuracy(Math.round(pos.coords.accuracy));
-    setError(null);
+    setErrorCode(null);
     setLoading(false);
   }, []);
 
   const handleError = useCallback((err: GeolocationPositionError) => {
-    let msg = 'Could not get your location.';
+    let code: GeoErrorCode = 'generic';
     if (err.code === err.PERMISSION_DENIED) {
-      msg = 'Location access was denied. Enable Location Services for Safari in iPhone Settings.';
+      code = 'permissionDenied';
     } else if (err.code === err.POSITION_UNAVAILABLE) {
-      msg = 'Current GPS location is unavailable right now.';
+      code = 'positionUnavailable';
     } else if (err.code === err.TIMEOUT) {
-      msg = 'Location lookup timed out. Try again outdoors or enter the address manually.';
+      code = 'timeout';
     }
-    setError(msg);
+    setErrorCode(code);
     setLoading(false);
   }, []);
 
   const requestOnce = useCallback((): Promise<GeoPoint | null> => {
     if (!supported) {
-      setError('Geolocation is not supported on this device.');
+      setErrorCode('notSupported');
       return Promise.resolve(null);
     }
     setLoading(true);
-    setError(null);
+    setErrorCode(null);
     return new Promise((resolve) => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -100,6 +111,8 @@ export function useGeolocation(watchActive: boolean): GeolocationState {
       }
     };
   }, [supported, watchActive, handlePosition, handleError]);
+
+  const error = errorCode ? getTranslations(language).geoErrors[errorCode] : null;
 
   return { location, accuracy, loading, error, supported, requestOnce };
 }
