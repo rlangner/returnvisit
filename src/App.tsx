@@ -9,6 +9,7 @@ import {
 } from './types/models';
 import { getTranslations } from './i18n/translations';
 import {
+  deleteManyPeople,
   deletePerson,
   getAllPeople,
   getSettings,
@@ -50,6 +51,7 @@ export function App() {
   const [editingPerson, setEditingPerson] = useState<Person | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [isSelectingPeople, setIsSelectingPeople] = useState(false);
   const [focusMapPersonId, setFocusMapPersonId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -141,6 +143,30 @@ export function App() {
       await deletePerson(id);
       setPeople((prev) => prev.filter((p) => p.id !== id));
       showToast(getTranslations(settings.language).toasts.recordDeleted);
+    },
+    [settings.language, showToast]
+  );
+
+  const handleDeleteBatch = useCallback(
+    async (selected: Person[]) => {
+      if (selected.length === 0) return;
+      const ids = selected.map((p) => p.id);
+      const idSet = new Set(ids);
+      await deleteManyPeople(ids);
+      setPeople((prev) => prev.filter((p) => !idSet.has(p.id)));
+      showToast(
+        getTranslations(settings.language).toasts.deletedRecords(selected.length),
+        () => {
+          void (async () => {
+            await saveManyPeople(selected);
+            setPeople((prev) =>
+              [...selected, ...prev].sort((a, b) =>
+                b.updatedAt.localeCompare(a.updatedAt)
+              )
+            );
+          })();
+        }
+      );
     },
     [settings.language, showToast]
   );
@@ -403,6 +429,8 @@ export function App() {
                 }}
                 onShareBatch={(batch) => void handleShareRecords(batch, 'batch')}
                 onCopyBatchJson={(batch) => void handleCopyJson(batch, 'batch')}
+                onDeleteBatch={handleDeleteBatch}
+                onSelectionModeChange={setIsSelectingPeople}
               />
             )}
 
@@ -442,7 +470,7 @@ export function App() {
       </main>
 
       {/* Quick + Add Floating Button */}
-      {activeTab !== 'map' && (
+      {activeTab !== 'map' && !(activeTab === 'people' && isSelectingPeople) && (
         <button
           type="button"
           className="fab"

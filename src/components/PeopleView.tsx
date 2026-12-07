@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CheckSquare,
@@ -8,6 +8,7 @@ import {
   Navigation,
   Search,
   Share2,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -40,6 +41,8 @@ interface PeopleViewProps {
   onAddPerson: () => void;
   onShareBatch: (selected: Person[]) => void;
   onCopyBatchJson: (selected: Person[]) => void;
+  onDeleteBatch: (selected: Person[]) => Promise<void> | void;
+  onSelectionModeChange?: (active: boolean) => void;
 }
 
 export function PeopleView({
@@ -52,6 +55,8 @@ export function PeopleView({
   onAddPerson,
   onShareBatch,
   onCopyBatchJson,
+  onDeleteBatch,
+  onSelectionModeChange,
 }: PeopleViewProps) {
   const t = getTranslations(language);
 
@@ -60,6 +65,14 @@ export function PeopleView({
   const [sortMode, setSortMode] = useState<SortMode>('nearest');
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmBatchDelete, setConfirmBatchDelete] = useState(false);
+
+  useEffect(() => {
+    onSelectionModeChange?.(selectionMode);
+    return () => {
+      onSelectionModeChange?.(false);
+    };
+  }, [selectionMode, onSelectionModeChange]);
 
   const filterOptions: Array<{ value: StatusFilter; label: string }> = [
     { value: 'active', label: t.filters.active },
@@ -137,6 +150,7 @@ export function PeopleView({
   }, [people, search, statusFilter, sortMode, currentUserLocation, language]);
 
   const toggleSelect = (id: string) => {
+    setConfirmBatchDelete(false);
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -148,6 +162,7 @@ export function PeopleView({
   const exitSelectionMode = () => {
     setSelectionMode(false);
     setSelectedIds(new Set());
+    setConfirmBatchDelete(false);
   };
 
   const selectedPeople = useMemo(
@@ -369,52 +384,93 @@ export function PeopleView({
         )}
       </div>
 
-      {/* Batch Share Floating Bar */}
+      {/* Batch Action Floating Bar */}
       {selectionMode && (
         <div className="batch-bar">
-          <div style={{ fontSize: 13.5, fontWeight: 700 }}>
-            {t.people.selectedCount(selectedIds.size)}
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                if (selectedIds.size === filteredAndSorted.length) {
-                  setSelectedIds(new Set());
-                } else {
-                  setSelectedIds(
-                    new Set(filteredAndSorted.map((x) => x.person.id))
-                  );
-                }
-              }}
-            >
-              {selectedIds.size === filteredAndSorted.length
-                ? t.common.clear
-                : t.common.selectAll}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={selectedPeople.length === 0}
-              onClick={() => onCopyBatchJson(selectedPeople)}
-              title={t.people.copyJsonTitle}
-            >
-              <Copy size={14} />
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={selectedPeople.length === 0}
-              onClick={() => {
-                onShareBatch(selectedPeople);
-                exitSelectionMode();
-              }}
-            >
-              <Share2 size={14} />
-              {t.people.shareCount(selectedPeople.length)}
-            </button>
-          </div>
+          {confirmBatchDelete && selectedPeople.length > 0 ? (
+            <>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--danger)' }}>
+                {t.people.confirmDeleteBatch(selectedPeople.length)}
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setConfirmBatchDelete(false)}
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={async () => {
+                    await onDeleteBatch(selectedPeople);
+                    exitSelectionMode();
+                  }}
+                >
+                  <Trash2 size={14} />
+                  {t.people.deleteConfirmButton}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                {t.people.selectedCount(selectedIds.size)}
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    if (selectedIds.size === filteredAndSorted.length) {
+                      setSelectedIds(new Set());
+                    } else {
+                      setSelectedIds(
+                        new Set(filteredAndSorted.map((x) => x.person.id))
+                      );
+                    }
+                  }}
+                >
+                  {selectedIds.size === filteredAndSorted.length
+                    ? t.common.clear
+                    : t.common.selectAll}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger-soft btn-sm"
+                  disabled={selectedPeople.length === 0}
+                  onClick={() => setConfirmBatchDelete(true)}
+                  aria-label={t.people.deleteSelectedTitle}
+                  title={t.people.deleteSelectedTitle}
+                >
+                  <Trash2 size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={selectedPeople.length === 0}
+                  onClick={() => onCopyBatchJson(selectedPeople)}
+                  aria-label={t.people.copyJsonTitle}
+                  title={t.people.copyJsonTitle}
+                >
+                  <Copy size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={selectedPeople.length === 0}
+                  onClick={() => {
+                    onShareBatch(selectedPeople);
+                    exitSelectionMode();
+                  }}
+                >
+                  <Share2 size={14} />
+                  {t.people.shareCount(selectedPeople.length)}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

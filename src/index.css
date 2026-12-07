@@ -463,9 +463,10 @@ button {
   padding: 10px 12px;
   box-shadow: var(--shadow-lg);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   z-index: 600;
 }
 

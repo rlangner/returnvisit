@@ -65,6 +65,15 @@ export async function deletePerson(id: string): Promise<void> {
   await db.delete('people', id);
 }
 
+export async function deleteManyPeople(ids: string[]): Promise<void> {
+  const db = await getDb();
+  const tx = db.transaction('people', 'readwrite');
+  for (const id of ids) {
+    await tx.store.delete(id);
+  }
+  await tx.done;
+}
+
 export async function replaceAllPeople(people: Person[]): Promise<void> {
   const db = await getDb();
   const tx = db.transaction('people', 'readwrite');

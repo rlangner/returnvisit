@@ -62,6 +62,9 @@ export interface Translations {
     nextPrefix: string;
     selectedCount: (n: number) => string;
     copyJsonTitle: string;
+    deleteSelectedTitle: string;
+    confirmDeleteBatch: (n: number) => string;
+    deleteConfirmButton: string;
     shareCount: (n: number) => string;
   };
   form: {
@@ -249,6 +252,7 @@ export interface Translations {
     recordUpdated: string;
     returnVisitSaved: string;
     recordDeleted: string;
+    deletedRecords: (n: number) => string;
     loggedNotHome: string;
     sharedRecords: (n: number) => string;
     downloadedRecords: (n: number) => string;
@@ -337,6 +341,9 @@ const en: Translations = {
     nextPrefix: 'Next: ',
     selectedCount: (n) => `${n} selected`,
     copyJsonTitle: 'Copy JSON',
+    deleteSelectedTitle: 'Delete selected',
+    confirmDeleteBatch: (n) => `Delete ${n} ${n === 1 ? 'record' : 'records'}?`,
+    deleteConfirmButton: 'Delete',
     shareCount: (n) => `Share (${n})`,
   },
   form: {
@@ -535,6 +542,7 @@ const en: Translations = {
     recordUpdated: 'Record updated',
     returnVisitSaved: 'Return visit saved',
     recordDeleted: 'Record deleted',
+    deletedRecords: (n) => `Deleted ${n} ${n === 1 ? 'record' : 'records'}`,
     loggedNotHome: 'Logged "Not Home" visit',
     sharedRecords: (n) =>
       `Shared ${n} ${n === 1 ? 'record' : 'records'} via JSON`,
@@ -631,6 +639,9 @@ const es: Translations = {
     nextPrefix: 'Próximo tema: ',
     selectedCount: (n) => `${n} ${n === 1 ? 'seleccionado' : 'seleccionados'}`,
     copyJsonTitle: 'Copiar JSON',
+    deleteSelectedTitle: 'Eliminar seleccionados',
+    confirmDeleteBatch: (n) => `¿Eliminar ${n} ${n === 1 ? 'registro' : 'registros'}?`,
+    deleteConfirmButton: 'Eliminar',
     shareCount: (n) => `Compartir (${n})`,
   },
   form: {
@@ -834,6 +845,8 @@ const es: Translations = {
     recordUpdated: 'Registro actualizado',
     returnVisitSaved: 'Revisita guardada',
     recordDeleted: 'Registro eliminado',
+    deletedRecords: (n) =>
+      `${n} ${n === 1 ? 'registro eliminado' : 'registros eliminados'}`,
     loggedNotHome: 'Visita "No en casa" registrada',
     sharedRecords: (n) =>
       `${n} ${n === 1 ? 'registro compartido' : 'registros compartidos'} en JSON`,
